@@ -1,0 +1,22 @@
+# Secrets and local config
+.env
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/.venv/
+backend/local.db
+backend/test_assessment.db
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Misc
+.DS_Store
+
+# Local video edit (not part of the submission)
+RefundAI-demo-final.mp4
+video-edit/

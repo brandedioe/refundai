@@ -1,0 +1,5 @@
+# Never copy the host's build outputs into the image: after a local
+# `npm install`, COPY . . would otherwise pull in the host node_modules
+# (and a stale dist) and could break the container build.
+node_modules
+dist

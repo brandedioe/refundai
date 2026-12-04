@@ -1,0 +1,60 @@
+# RefundAI — one-command stack.
+#
+#   docker compose up --build
+#
+# Services:
+#   db       PostgreSQL 16 — customers, orders, refund requests, audit logs
+#   backend  FastAPI — policy engine + AI layer, on :8000
+#   frontend React + Vite (nginx) — on :3000, proxies /api to the backend
+#
+# The backend seeds the synthetic CRM data (15 customers) on first start.
+# Set OPENAI_API_KEY or GEMINI_API_KEY in a .env file for live AI mode
+# (Gemini key is free from Google AI Studio, no card needed); without
+# either key the app runs in clearly labelled deterministic fallback mode.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: refundai
+      POSTGRES_PASSWORD: refundai
+      POSTGRES_DB: refundai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U refundai -d refundai"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg2://refundai:refundai@db:5432/refundai
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      # Shared token for the admin endpoints (default "change-me", the
+      # documented dev value — set ADMIN_TOKEN in .env for anything real).
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # The frontend takes no token at build time: the admin token is entered
+  # at runtime in the Admin tab and kept in memory only, so it is never
+  # baked into the built JavaScript.
+  frontend:
+    build: ./frontend
+    ports:
+      # Port 3000 on the host (not 80 — 80 clashes with anything already
+      # serving on it). The app is at http://localhost:3000.
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
